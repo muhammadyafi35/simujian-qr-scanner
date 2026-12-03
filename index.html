@@ -400,26 +400,49 @@
   }
 
   // Safari iOS membutuhkan video inline agar preview kamera tampil stabil.
-  function aturVideoIOS() {
-    const video = document.querySelector("#qr-reader video");
-    if (!video) return false;
 
-    video.setAttribute("playsinline", "true");
-    video.setAttribute("webkit-playsinline", "true");
-    video.setAttribute("autoplay", "true");
-    video.setAttribute("muted", "true");
-    video.playsInline = true;
-    video.autoplay = true;
-    video.muted = true;
+function aturVideoIOS() {
+  const video = document.querySelector("#qr-reader video");
 
-    const hasilPlay = video.play();
-    if (hasilPlay && typeof hasilPlay.catch === "function") {
-      hasilPlay.catch(function(error) {
-        console.warn("Safari belum dapat memutar preview kamera:", error);
-      });
-    }
-    return true;
+  if (!video) {
+    console.warn("Elemen video belum ditemukan.");
+    return false;
   }
+
+  video.setAttribute("playsinline", "true");
+  video.setAttribute("webkit-playsinline", "true");
+  video.setAttribute("autoplay", "true");
+  video.setAttribute("muted", "true");
+
+  video.playsInline = true;
+  video.autoplay = true;
+  video.muted = true;
+
+  console.log("=== DIAGNOSTIK VIDEO IPHONE ===");
+  console.log("srcObject:", video.srcObject);
+  console.log("videoWidth:", video.videoWidth);
+  console.log("videoHeight:", video.videoHeight);
+  console.log("readyState:", video.readyState);
+  console.log("paused:", video.paused);
+
+  if (video.srcObject) {
+    const tracks = video.srcObject.getVideoTracks();
+
+    console.log("Jumlah track:", tracks.length);
+
+    tracks.forEach(function(track) {
+      console.log("Track:", track.readyState);
+      console.log("Track aktif:", track.enabled);
+      console.log("Track label:", track.label);
+    });
+  }
+
+  video.play().catch(function(error) {
+    console.warn("Gagal memutar video:", error);
+  });
+
+  return true;
+}
 
   
 async function mulaiScanner(cameraId = null) {
