@@ -513,27 +513,33 @@
       await muatDaftarKamera();
 
     } catch(error) {
-      console.error("Scanner error:", error);
+      
+console.error("Scanner error lengkap:", error);
 
-      sedangMemindai = false;
-      startButton.disabled = false;
-      stopButton.disabled = true;
-      cameraSelect.disabled = true;
+sedangMemindai = false;
+startButton.disabled = false;
+stopButton.disabled = true;
+cameraSelect.disabled = true;
 
-      let pesan = error.message || "Terjadi kesalahan saat mengaktifkan kamera.";
-      if (error.name === "NotAllowedError" || error.name === "PermissionDeniedError") {
-        pesan = "Izin kamera ditolak. Buka Pengaturan iPhone > Safari > Kamera, pilih Izinkan, lalu muat ulang halaman.";
-      } else if (error.name === "NotFoundError" || error.name === "DevicesNotFoundError") {
-        pesan = "Kamera tidak ditemukan atau sedang digunakan aplikasi lain.";
-      } else if (error.name === "NotReadableError" || error.name === "TrackStartError") {
-        pesan = "Kamera sedang digunakan aplikasi lain. Tutup aplikasi Kamera/FaceTime lalu coba lagi.";
-      } else if (error.name === "OverconstrainedError") {
-        pesan = "Kamera yang dipilih tidak tersedia. Pilih kamera lain atau muat ulang halaman.";
-      } else if (error.name === "SecurityError") {
-        pesan = "Safari memblokir akses kamera. Pastikan halaman dibuka melalui HTTPS dan izin kamera diaktifkan.";
-      }
+let pesan = "";
 
-      message.textContent = "Gagal mengaktifkan kamera: " + pesan;
+if (typeof error === "string") {
+  pesan = error;
+} else if (error && error.message) {
+  pesan = error.name
+    ? error.name + ": " + error.message
+    : error.message;
+} else {
+  try {
+    pesan = JSON.stringify(error);
+  } catch (e) {
+    pesan = String(error);
+  }
+}
+
+message.textContent =
+  "Gagal mengaktifkan kamera: " +
+  (pesan || "Penyebab belum diketahui.");
     }
   }
 
