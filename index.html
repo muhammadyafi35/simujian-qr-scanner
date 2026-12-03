@@ -638,6 +638,33 @@ async function mulaiScanner(cameraId = null) {
     gantiKamera
   );
 
+await new Promise(resolve => setTimeout(resolve, 2000));
+
+const video = document.querySelector("#qr-reader video");
+
+if (!video) {
+
+  message.textContent =
+    "DIAGNOSTIK: Elemen video tidak ditemukan.";
+
+} else {
+
+  const stream = video.srcObject;
+  const track = stream
+    ? stream.getVideoTracks()[0]
+    : null;
+
+  message.textContent =
+    "HASIL DIAGNOSTIK KAMERA" +
+    " | Video: ditemukan" +
+    " | Ukuran: " + video.videoWidth + "x" + video.videoHeight +
+    " | ReadyState: " + video.readyState +
+    " | Paused: " + video.paused +
+    " | Stream: " + (stream ? "Ada" : "Tidak ada") +
+    " | Track: " + (track ? track.readyState : "Tidak ada") +
+    " | Aktif: " + (track ? track.enabled : "-");
+}
+
 
   /* =====================================
      MEMBACA QR SISWA
