@@ -68,15 +68,23 @@
     }
 
     #qr-reader {
-      width: 100%;
-      overflow: hidden;
-      border-radius: 12px;
-      border: 2px solid #e2e8f0;
-    }
+  width: 100%;
+  min-height: 280px;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 2px solid #e2e8f0;
+  background: #111;
+  position: relative;
+}
 
-    #qr-reader video {
-      object-fit: cover;
-    }
+#qr-reader video {
+  display: block !important;
+  width: 100% !important;
+  height: auto !important;
+  min-height: 260px;
+  object-fit: cover;
+  background: #111;
+}
 
     #scannerMessage {
       margin: 18px 0;
@@ -468,17 +476,33 @@
 
       }
 
+// Pastikan video dapat diputar di Safari iPhone
+const video = document.querySelector("#qr-reader video");
 
-      sedangMemindai = true;
+if (video) {
+  video.setAttribute("playsinline", "");
+  video.setAttribute("webkit-playsinline", "");
+  video.autoplay = true;
+  video.muted = true;
+  video.playsInline = true;
 
-      stopButton.disabled = false;
-      cameraSelect.disabled = false;
+  try {
+    await video.play();
+  } catch (playError) {
+    console.warn("Video belum bisa diputar:", playError);
+  }
+}
 
-      message.textContent =
-        "Kamera aktif. Arahkan QR Code siswa.";
+sedangMemindai = true;
 
-      await muatDaftarKamera();
+stopButton.disabled = false;
+cameraSelect.disabled = false;
 
+message.textContent =
+  "Kamera aktif. Arahkan QR Code siswa.";
+
+await muatDaftarKamera();
+      
     } catch(error) {
 
       console.error("Scanner error:", error);
