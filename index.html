@@ -543,6 +543,24 @@ message.textContent =
     }
   }
 
+await new Promise(resolve => setTimeout(resolve, 1500));
+
+const video = document.querySelector("#qr-reader video");
+
+if (!video) {
+  message.textContent = "DIAGNOSTIK: Elemen video tidak ditemukan.";
+} else {
+  const track = video.srcObject?.getVideoTracks()[0];
+
+  message.textContent =
+    "DIAGNOSTIK KAMERA" +
+    " | Lebar: " + video.videoWidth +
+    " | Tinggi: " + video.videoHeight +
+    " | ReadyState: " + video.readyState +
+    " | Paused: " + video.paused +
+    " | Track: " + (track ? track.readyState : "Tidak ada");
+}
+
   /* =====================================
      DAFTAR KAMERA
      ===================================== */
