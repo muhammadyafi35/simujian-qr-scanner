@@ -448,51 +448,32 @@
       };
 
       // Gunakan kamera yang dipilih pengguna
-      if (cameraId) {
+if (cameraId) {
 
-        kameraAktif = cameraId;
+  kameraAktif = cameraId;
 
-        await scanner.start(
-          cameraId,
-          config,
-          qrBerhasil,
-          function() {}
-        );
+  await scanner.start(
+    cameraId,
+    config,
+    qrBerhasil,
+    function() {}
+  );
 
-      } else {
+} else {
 
-        // Ambil daftar kamera yang tersedia
-        daftarKamera = await Html5Qrcode.getCameras();
+  // Pilihan awal kamera belakang
+  kameraAktif = {
+    facingMode: "environment"
+  };
 
-        // Cari kamera belakang utama
-        const kameraBelakang = daftarKamera.find(kamera => {
-          const nama = kamera.label.toLowerCase();
+  await scanner.start(
+    kameraAktif,
+    config,
+    qrBerhasil,
+    function() {}
+  );
 
-          return (
-            nama.includes("kamera belakang") ||
-            (
-              /back|rear/i.test(nama) &&
-              !/ultra|wide|lebar|ganda|dual/i.test(nama)
-            )
-          );
-        });
-
-        if (!kameraBelakang) {
-          throw new Error(
-            "Kamera belakang utama tidak ditemukan."
-          );
-        }
-
-        kameraAktif = kameraBelakang.id;
-
-        await scanner.start(
-          kameraBelakang.id,
-          config,
-          qrBerhasil,
-          function() {}
-        );
-
-      }
+}
       
 // Pastikan video dapat diputar di Safari iPhone
 const video = document.querySelector("#qr-reader video");
@@ -539,86 +520,113 @@ await muatDaftarKamera();
 
   }
 
+/* =====================================
+   DAFTAR KAMERA
+   ===================================== */
 
-  /* =====================================
-     DAFTAR KAMERA
-     ===================================== */
+async function muatDaftarKamera() {
 
-  async function muatDaftarKamera() {
+  try {
 
-    try {
+    daftarKamera = await Html5Qrcode.getCameras();
 
-      daftarKamera = await Html5Qrcode.getCameras();
+    cameraSelect.innerHTML = "";
 
-      cameraSelect.innerHTML = "";
+    if (!daftarKamera || daftarKamera.length === 0) {
 
-      daftarKamera.forEach((kamera, index) => {
+      cameraSelect.innerHTML =
+        '<option value="">Kamera tidak ditemukan</option>';
 
-        const option = document.createElement("option");
+      return;
+    }
 
-        option.value = kamera.id;
+    daftarKamera.forEach((kamera, index) => {
 
-        option.textContent =
-          kamera.label || "Kamera " + (index + 1);
+      const option = document.createElement("option");
 
-        cameraSelect.appendChild(option);
+      option.value = kamera.id;
+
+      option.textContent =
+        kamera.label || "Kamera " + (index + 1);
+
+      cameraSelect.appendChild(option);
+
+    });
+
+    // Pertahankan kamera yang sedang digunakan
+    if (
+      kameraAktif &&
+      typeof kameraAktif === "string"
+    ) {
+
+      cameraSelect.value = kameraAktif;
+
+    } else {
+
+      // Cari kamera belakang utama
+      const kameraBelakang = daftarKamera.find(kamera => {
+
+        const nama = (kamera.label || "").toLowerCase();
+
+        return (
+          nama.includes("kamera belakang") ||
+          (
+            /back|rear|belakang/i.test(nama) &&
+            !/ultra|wide|lebar|ganda|dual/i.test(nama)
+          )
+        );
 
       });
 
-      // Pertahankan kamera yang sedang aktif
-      if (
-        kameraAktif &&
-        typeof kameraAktif === "string"
-      ) {
-
-        cameraSelect.value = kameraAktif;
-
-      } else {
-
-        const kameraBelakang = daftarKamera.find(kamera => {
-          const nama = kamera.label.toLowerCase();
-
-          return (
-            nama.includes("kamera belakang") ||
-            (
-              /back|rear/i.test(nama) &&
-              !/ultra|wide|lebar|ganda|dual/i.test(nama)
-            )
-          );
-        });
-
-        if (kameraBelakang) {
-          cameraSelect.value = kameraBelakang.id;
-        }
-
+      if (kameraBelakang) {
+        cameraSelect.value = kameraBelakang.id;
       }
-      
-  async function gantiKamera() {
-
-    const cameraId = cameraSelect.value;
-
-    if (!cameraId || !sedangMemindai) return;
-
-    try {
-
-      message.textContent = "Mengganti kamera...";
-
-      await hentikanScanner(false);
-
-      await mulaiScanner(cameraId);
-
-    } catch(error) {
-
-      console.error("Ganti kamera gagal:", error);
-
-      message.textContent =
-        "Gagal mengganti kamera.";
 
     }
 
+  } catch(error) {
+
+    console.error(
+      "Daftar kamera tidak tersedia:",
+      error
+    );
+
+    cameraSelect.innerHTML =
+      '<option value="">Gagal mendeteksi kamera</option>';
+
   }
 
+}
 
+
+/* =====================================
+   GANTI KAMERA
+   ===================================== */
+
+async function gantiKamera() {
+
+  const cameraId = cameraSelect.value;
+
+  if (!cameraId || !sedangMemindai) return;
+
+  try {
+
+    message.textContent = "Mengganti kamera...";
+
+    await hentikanScanner(false);
+
+    await mulaiScanner(cameraId);
+
+  } catch(error) {
+
+    console.error("Ganti kamera gagal:", error);
+
+    message.textContent =
+      "Gagal mengganti kamera: " + error.message;
+
+  }
+
+}  
   cameraSelect.addEventListener(
     "change",
     gantiKamera
