@@ -2,7 +2,8 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
 
   <title>SIMUJIAN QR Scanner</title>
 
@@ -389,195 +390,188 @@
      AKTIVASI KAMERA
      ===================================== */
 
+  // Deteksi Safari iPhone/iPad untuk penanganan video yang lebih kompatibel.
+  function perangkatApple() {
+    return /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  }
+
+  // Safari iOS membutuhkan video inline agar preview kamera tampil stabil.
+  function aturVideoIOS() {
+    const video = document.querySelector("#qr-reader video");
+    if (!video) return false;
+
+    video.setAttribute("playsinline", "true");
+    video.setAttribute("webkit-playsinline", "true");
+    video.setAttribute("autoplay", "true");
+    video.setAttribute("muted", "true");
+    video.playsInline = true;
+    video.autoplay = true;
+    video.muted = true;
+
+    const hasilPlay = video.play();
+    if (hasilPlay && typeof hasilPlay.catch === "function") {
+      hasilPlay.catch(function(error) {
+        console.warn("Safari belum dapat memutar preview kamera:", error);
+      });
+    }
+    return true;
+  }
+
   async function mulaiScanner(cameraId = null) {
-
     if (!dashboardTerhubung) {
-      message.textContent =
-        "Dashboard Guru belum terhubung.";
-
+      message.textContent = "Dashboard Guru belum terhubung. Buka scanner melalui Dashboard Guru.";
       return;
     }
 
     if (sedangMemindai || sedangMemproses) return;
 
     if (typeof Html5Qrcode === "undefined") {
-
-      message.textContent =
-        "Library QR Scanner gagal dimuat.";
-
+      message.textContent = "Library QR Scanner gagal dimuat. Periksa koneksi internet lalu muat ulang halaman.";
       return;
     }
 
-    if (!navigator.mediaDevices?.getUserMedia) {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      message.textContent = "Browser tidak menyediakan akses kamera. Gunakan Safari terbaru melalui alamat HTTPS.";
+      return;
+    }
 
-      message.textContent =
-        "Browser tidak mendukung akses kamera.";
-
+    if (!window.isSecureContext) {
+      message.textContent = "Kamera membutuhkan koneksi aman HTTPS. Buka scanner dari alamat HTTPS Dashboard SIMUJIAN.";
       return;
     }
 
     startButton.disabled = true;
+    message.textContent = "Meminta izin kamera. Jika muncul pilihan, tekan Izinkan.";
 
-    message.textContent = "Memeriksa kamera...";
+    if (!scanner) {
+      scanner = new Html5Qrcode("qr-reader", {
+        verbose: false,
+        experimentalFeatures: { useBarCodeDetectorIfSupported: true }
+      });
+    }
+
+    const config = {
+      fps: 10,
+      qrbox: function(viewfinderWidth, viewfinderHeight) {
+        const ukuran = Math.max(180, Math.min(viewfinderWidth, viewfinderHeight, 280));
+        return { width: ukuran, height: ukuran };
+      },
+      aspectRatio: 1
+    };
+
+    const onSuccess = qrBerhasil;
+    const onFailure = function(errorMessage) {
+      // Error pembacaan QR per-frame adalah hal normal; tidak perlu ditampilkan.
+    };
 
     try {
-
-      if (!scanner) {
-        scanner = new Html5Qrcode("qr-reader");
-      }
-
-      const config = {
-        fps: 10,
-
-        qrbox: function(viewfinderWidth, viewfinderHeight) {
-
-          const ukuran = Math.min(
-            viewfinderWidth,
-            viewfinderHeight,
-            280
-          );
-
-          return {
-            width: ukuran,
-            height: ukuran
-          };
-
-        },
-
-        aspectRatio: 1
-      };
-
-
-      // Gunakan kamera yang dipilih
+      // Jika pengguna memilih kamera tertentu, gunakan pilihan tersebut.
       if (cameraId) {
-
         kameraAktif = cameraId;
-
-        await scanner.start(
-          cameraId,
-          config,
-          qrBerhasil,
-          function() {}
-        );
-
+        await scanner.start(cameraId, config, onSuccess, onFailure);
       } else {
+        // Cara utama yang paling sesuai untuk kamera belakang iPhone.
+        kameraAktif = { facingMode: "environment" };
+        try {
+          await scanner.start(kameraAktif, config, onSuccess, onFailure);
+        } catch (environmentError) {
+          console.warn("Kamera environment gagal, mencoba daftar perangkat:", environmentError);
 
-        // Prioritaskan kamera belakang HP
-        kameraAktif = {
-          facingMode: "environment"
-        };
+          // Fallback: setelah izin diberikan, Safari biasanya menampilkan daftar kamera.
+          const cameras = await Html5Qrcode.getCameras();
+          if (!cameras || cameras.length === 0) throw environmentError;
 
-        await scanner.start(
-          kameraAktif,
-          config,
-          qrBerhasil,
-          function() {}
-        );
+          const rearCamera = cameras.find(camera =>
+            /back|rear|environment/i.test(camera.label || "")
+          );
+          const selectedCamera = rearCamera || cameras[cameras.length - 1];
 
+          kameraAktif = selectedCamera.id;
+          await scanner.start(selectedCamera.id, config, onSuccess, onFailure);
+        }
       }
 
-// Pastikan video dapat diputar di Safari iPhone
-const video = document.querySelector("#qr-reader video");
+      // Beri Safari waktu untuk memasang elemen video ke DOM.
+      aturVideoIOS();
+      requestAnimationFrame(aturVideoIOS);
+      setTimeout(aturVideoIOS, 250);
+      setTimeout(aturVideoIOS, 700);
 
-if (video) {
-  video.setAttribute("playsinline", "");
-  video.setAttribute("webkit-playsinline", "");
-  video.autoplay = true;
-  video.muted = true;
-  video.playsInline = true;
+      sedangMemindai = true;
+      stopButton.disabled = false;
+      cameraSelect.disabled = false;
+      startButton.disabled = true;
 
-  try {
-    await video.play();
-  } catch (playError) {
-    console.warn("Video belum bisa diputar:", playError);
-  }
-}
+      message.textContent = perangkatApple()
+        ? "Kamera iPhone aktif. Arahkan kamera belakang ke QR Code siswa."
+        : "Kamera aktif. Arahkan QR Code siswa.";
 
-sedangMemindai = true;
+      await muatDaftarKamera();
 
-stopButton.disabled = false;
-cameraSelect.disabled = false;
-
-message.textContent =
-  "Kamera aktif. Arahkan QR Code siswa.";
-
-await muatDaftarKamera();
-      
     } catch(error) {
-
       console.error("Scanner error:", error);
 
       sedangMemindai = false;
-
       startButton.disabled = false;
       stopButton.disabled = true;
+      cameraSelect.disabled = true;
 
-      message.textContent =
-        "Gagal mengaktifkan kamera: " +
-        (error.name || "Error") +
-        " - " + error.message;
+      let pesan = error.message || "Terjadi kesalahan saat mengaktifkan kamera.";
+      if (error.name === "NotAllowedError" || error.name === "PermissionDeniedError") {
+        pesan = "Izin kamera ditolak. Buka Pengaturan iPhone > Safari > Kamera, pilih Izinkan, lalu muat ulang halaman.";
+      } else if (error.name === "NotFoundError" || error.name === "DevicesNotFoundError") {
+        pesan = "Kamera tidak ditemukan atau sedang digunakan aplikasi lain.";
+      } else if (error.name === "NotReadableError" || error.name === "TrackStartError") {
+        pesan = "Kamera sedang digunakan aplikasi lain. Tutup aplikasi Kamera/FaceTime lalu coba lagi.";
+      } else if (error.name === "OverconstrainedError") {
+        pesan = "Kamera yang dipilih tidak tersedia. Pilih kamera lain atau muat ulang halaman.";
+      } else if (error.name === "SecurityError") {
+        pesan = "Safari memblokir akses kamera. Pastikan halaman dibuka melalui HTTPS dan izin kamera diaktifkan.";
+      }
 
+      message.textContent = "Gagal mengaktifkan kamera: " + pesan;
     }
-
   }
-
 
   /* =====================================
      DAFTAR KAMERA
      ===================================== */
 
   async function muatDaftarKamera() {
-
     try {
-
       daftarKamera = await Html5Qrcode.getCameras();
-
       cameraSelect.innerHTML = "";
 
-      daftarKamera.forEach((kamera, index) => {
-
+      if (!daftarKamera || daftarKamera.length === 0) {
         const option = document.createElement("option");
-
-        option.value = kamera.id;
-
-        option.textContent =
-          kamera.label || "Kamera " + (index + 1);
-
+        option.textContent = "Kamera otomatis";
         cameraSelect.appendChild(option);
-
-      });
-
-
-      if (
-        kameraAktif &&
-        typeof kameraAktif === "string"
-      ) {
-
-        cameraSelect.value = kameraAktif;
-
-      } else {
-
-        // Pilih label kamera belakang bila tersedia
-        const kameraBelakang = daftarKamera.find(
-          kamera =>
-            /back|rear|environment/i.test(kamera.label)
-        );
-
-        if (kameraBelakang) {
-          cameraSelect.value = kameraBelakang.id;
-        }
-
+        cameraSelect.disabled = true;
+        return;
       }
 
+      daftarKamera.forEach((kamera, index) => {
+        const option = document.createElement("option");
+        option.value = kamera.id;
+        option.textContent = kamera.label || "Kamera " + (index + 1);
+        cameraSelect.appendChild(option);
+      });
+
+      if (kameraAktif && typeof kameraAktif === "string") {
+        cameraSelect.value = kameraAktif;
+      } else {
+        const kameraBelakang = daftarKamera.find(kamera =>
+          /back|rear|environment/i.test(kamera.label || "")
+        );
+        if (kameraBelakang) cameraSelect.value = kameraBelakang.id;
+      }
+
+      cameraSelect.disabled = daftarKamera.length < 2;
     } catch(error) {
-
-      console.warn(
-        "Daftar kamera tidak tersedia:",
-        error
-      );
-
+      console.warn("Daftar kamera tidak tersedia; kamera otomatis tetap dapat digunakan:", error);
+      cameraSelect.disabled = true;
     }
-
   }
 
 
