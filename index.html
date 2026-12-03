@@ -447,8 +447,7 @@
         aspectRatio: 1
       };
 
-
-      // Gunakan kamera yang dipilih
+      // Gunakan kamera yang dipilih pengguna
       if (cameraId) {
 
         kameraAktif = cameraId;
@@ -462,20 +461,39 @@
 
       } else {
 
-        // Prioritaskan kamera belakang HP
-        kameraAktif = {
-          facingMode: "environment"
-        };
+        // Ambil daftar kamera yang tersedia
+        daftarKamera = await Html5Qrcode.getCameras();
+
+        // Cari kamera belakang utama
+        const kameraBelakang = daftarKamera.find(kamera => {
+          const nama = kamera.label.toLowerCase();
+
+          return (
+            nama.includes("kamera belakang") ||
+            (
+              /back|rear/i.test(nama) &&
+              !/ultra|wide|lebar|ganda|dual/i.test(nama)
+            )
+          );
+        });
+
+        if (!kameraBelakang) {
+          throw new Error(
+            "Kamera belakang utama tidak ditemukan."
+          );
+        }
+
+        kameraAktif = kameraBelakang.id;
 
         await scanner.start(
-          kameraAktif,
+          kameraBelakang.id,
           config,
           qrBerhasil,
           function() {}
         );
 
       }
-
+      
 // Pastikan video dapat diputar di Safari iPhone
 const video = document.querySelector("#qr-reader video");
 
@@ -547,7 +565,7 @@ await muatDaftarKamera();
 
       });
 
-
+      // Pertahankan kamera yang sedang aktif
       if (
         kameraAktif &&
         typeof kameraAktif === "string"
@@ -557,30 +575,24 @@ await muatDaftarKamera();
 
       } else {
 
-        // Pilih label kamera belakang bila tersedia
-        const kameraBelakang = daftarKamera.find(
-          kamera =>
-            /back|rear|environment/i.test(kamera.label)
-        );
+        const kameraBelakang = daftarKamera.find(kamera => {
+          const nama = kamera.label.toLowerCase();
+
+          return (
+            nama.includes("kamera belakang") ||
+            (
+              /back|rear/i.test(nama) &&
+              !/ultra|wide|lebar|ganda|dual/i.test(nama)
+            )
+          );
+        });
 
         if (kameraBelakang) {
           cameraSelect.value = kameraBelakang.id;
         }
 
       }
-
-    } catch(error) {
-
-      console.warn(
-        "Daftar kamera tidak tersedia:",
-        error
-      );
-
-    }
-
-  }
-
-
+      
   async function gantiKamera() {
 
     const cameraId = cameraSelect.value;
