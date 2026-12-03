@@ -421,144 +421,126 @@
     return true;
   }
 
-  async function mulaiScanner(cameraId = null) {
-    if (!dashboardTerhubung) {
-      message.textContent = "Dashboard Guru belum terhubung. Buka scanner melalui Dashboard Guru.";
-      return;
-    }
+  
+async function mulaiScanner(cameraId = null) {
 
-    if (sedangMemindai || sedangMemproses) return;
-
-    if (typeof Html5Qrcode === "undefined") {
-      message.textContent = "Library QR Scanner gagal dimuat. Periksa koneksi internet lalu muat ulang halaman.";
-      return;
-    }
-
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      message.textContent = "Browser tidak menyediakan akses kamera. Gunakan Safari terbaru melalui alamat HTTPS.";
-      return;
-    }
-
-    if (!window.isSecureContext) {
-      message.textContent = "Kamera membutuhkan koneksi aman HTTPS. Buka scanner dari alamat HTTPS Dashboard SIMUJIAN.";
-      return;
-    }
-
-    startButton.disabled = true;
-    message.textContent = "Meminta izin kamera. Jika muncul pilihan, tekan Izinkan.";
-
-    if (!scanner) {
-      scanner = new Html5Qrcode("qr-reader", {
-        verbose: false,
-        experimentalFeatures: { useBarCodeDetectorIfSupported: true }
-      });
-    }
-
-    const config = {
-      fps: 10,
-      qrbox: function(viewfinderWidth, viewfinderHeight) {
-        const ukuran = Math.max(180, Math.min(viewfinderWidth, viewfinderHeight, 280));
-        return { width: ukuran, height: ukuran };
-      },
-      aspectRatio: 1
-    };
-
-    const onSuccess = qrBerhasil;
-    const onFailure = function(errorMessage) {
-      // Error pembacaan QR per-frame adalah hal normal; tidak perlu ditampilkan.
-    };
-
-    try {
-      // Jika pengguna memilih kamera tertentu, gunakan pilihan tersebut.
-      if (cameraId) {
-        kameraAktif = cameraId;
-        await scanner.start(cameraId, config, onSuccess, onFailure);
-      } else {
-        // Cara utama yang paling sesuai untuk kamera belakang iPhone.
-        kameraAktif = { facingMode: "environment" };
-        try {
-          await scanner.start(kameraAktif, config, onSuccess, onFailure);
-        } catch (environmentError) {
-          console.warn("Kamera environment gagal, mencoba daftar perangkat:", environmentError);
-
-          // Fallback: setelah izin diberikan, Safari biasanya menampilkan daftar kamera.
-          const cameras = await Html5Qrcode.getCameras();
-          if (!cameras || cameras.length === 0) throw environmentError;
-
-          const rearCamera = cameras.find(camera =>
-            /back|rear|environment/i.test(camera.label || "")
-          );
-          const selectedCamera = rearCamera || cameras[cameras.length - 1];
-
-          kameraAktif = selectedCamera.id;
-          await scanner.start(selectedCamera.id, config, onSuccess, onFailure);
-        }
-      }
-
-      // Beri Safari waktu untuk memasang elemen video ke DOM.
-      aturVideoIOS();
-      requestAnimationFrame(aturVideoIOS);
-      setTimeout(aturVideoIOS, 250);
-      setTimeout(aturVideoIOS, 700);
-
-      sedangMemindai = true;
-      stopButton.disabled = false;
-      cameraSelect.disabled = false;
-      startButton.disabled = true;
-
-      message.textContent = perangkatApple()
-        ? "Kamera iPhone aktif. Arahkan kamera belakang ke QR Code siswa."
-        : "Kamera aktif. Arahkan QR Code siswa.";
-
-      await muatDaftarKamera();
-
-    } catch(error) {
-      
-console.error("Scanner error lengkap:", error);
-
-sedangMemindai = false;
-startButton.disabled = false;
-stopButton.disabled = true;
-cameraSelect.disabled = true;
-
-let pesan = "";
-
-if (typeof error === "string") {
-  pesan = error;
-} else if (error && error.message) {
-  pesan = error.name
-    ? error.name + ": " + error.message
-    : error.message;
-} else {
-  try {
-    pesan = JSON.stringify(error);
-  } catch (e) {
-    pesan = String(error);
-  }
-}
-
-message.textContent =
-  "Gagal mengaktifkan kamera: " +
-  (pesan || "Penyebab belum diketahui.");
-    }
+  if (!dashboardTerhubung) {
+    message.textContent =
+      "Dashboard Guru belum terhubung. Buka scanner melalui Dashboard Guru.";
+    return;
   }
 
-await new Promise(resolve => setTimeout(resolve, 1500));
+  if (sedangMemindai || sedangMemproses) return;
 
-const video = document.querySelector("#qr-reader video");
+  if (typeof Html5Qrcode === "undefined") {
+    message.textContent =
+      "Library QR Scanner gagal dimuat. Periksa koneksi internet.";
+    return;
+  }
 
-if (!video) {
-  message.textContent = "DIAGNOSTIK: Elemen video tidak ditemukan.";
-} else {
-  const track = video.srcObject?.getVideoTracks()[0];
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    message.textContent =
+      "Browser tidak menyediakan akses kamera. Gunakan Safari melalui HTTPS.";
+    return;
+  }
+
+  if (!window.isSecureContext) {
+    message.textContent =
+      "Kamera membutuhkan koneksi aman HTTPS.";
+    return;
+  }
+
+  startButton.disabled = true;
+  cameraSelect.disabled = true;
 
   message.textContent =
-    "DIAGNOSTIK KAMERA" +
-    " | Lebar: " + video.videoWidth +
-    " | Tinggi: " + video.videoHeight +
-    " | ReadyState: " + video.readyState +
-    " | Paused: " + video.paused +
-    " | Track: " + (track ? track.readyState : "Tidak ada");
+    "Meminta izin kamera. Silakan tekan Izinkan jika diminta.";
+
+  if (!scanner) {
+    scanner = new Html5Qrcode("qr-reader", {
+      verbose: false,
+      experimentalFeatures: {
+        useBarCodeDetectorIfSupported: true
+      }
+    });
+  }
+
+  const config = {
+    fps: 10,
+    qrbox: function(viewfinderWidth, viewfinderHeight) {
+      const ukuran = Math.max(
+        180,
+        Math.min(viewfinderWidth, viewfinderHeight, 280)
+      );
+
+      return {
+        width: ukuran,
+        height: ukuran
+      };
+    },
+    aspectRatio: 1
+  };
+
+  try {
+
+    // Aktifkan kamera hanya satu kali.
+    const kamera = cameraId || {
+      facingMode: "environment"
+    };
+
+    kameraAktif = kamera;
+
+    await scanner.start(
+      kamera,
+      config,
+      qrBerhasil,
+      function(errorMessage) {
+        // Kesalahan pembacaan per-frame diabaikan.
+      }
+    );
+
+    // Kamera berhasil aktif.
+    sedangMemindai = true;
+
+    stopButton.disabled = false;
+    startButton.disabled = true;
+    cameraSelect.disabled = false;
+
+    aturVideoIOS();
+    requestAnimationFrame(aturVideoIOS);
+    setTimeout(aturVideoIOS, 250);
+    setTimeout(aturVideoIOS, 700);
+
+    message.textContent = perangkatApple()
+      ? "Kamera iPhone aktif. Arahkan kamera belakang ke QR Code siswa."
+      : "Kamera aktif. Arahkan QR Code siswa.";
+
+    await muatDaftarKamera();
+
+  } catch(error) {
+
+    console.error("Scanner error lengkap:", error);
+
+    sedangMemindai = false;
+
+    startButton.disabled = false;
+    stopButton.disabled = true;
+    cameraSelect.disabled = true;
+
+    let pesan = "";
+
+    if (error && error.message) {
+      pesan = error.name
+        ? error.name + ": " + error.message
+        : error.message;
+    } else {
+      pesan = String(error);
+    }
+
+    message.textContent =
+      "Gagal mengaktifkan kamera: " +
+      (pesan || "Penyebab belum diketahui.");
+  }
 }
 
   /* =====================================
